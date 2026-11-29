@@ -72,12 +72,27 @@ class OrderBook:
         return trades
 
     def add_market_order(self, order_id: int, side: str, quantity: int) -> list[Trade]:
-        # TODO
-        ...
+        """Exécute immédiatement au meilleur prix disponible.
+
+        La quantité non exécutée (carnet vide en face) est abandonnée :
+        un ordre au marché ne reste jamais dans le carnet.
+        """
+        order = Order(order_id, side, 0, quantity, self._clock)
+        self._clock += 1
+        limit = float("inf") if side == "buy" else float("-inf")
+        return self._match(order, limit)
 
     def cancel(self, order_id: int) -> bool:
-        # TODO
-        ...
+        """Retire un ordre du carnet. Renvoie False s'il n'existe pas (ou plus)."""
+        order = self.orders.pop(order_id, None)
+        if order is None:
+            return False
+        book = self.bids if order.side == "buy" else self.asks
+        queue = book[order.price]
+        queue.remove(order)
+        if not queue:
+            del book[order.price]
+        return True
 
     def _match(self, order: Order, limit_price) -> list[Trade]:
         """Exécute `order` contre le côté opposé tant que les prix croisent."""
